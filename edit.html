@@ -323,6 +323,7 @@
     <button id="btn-reload">↻ Load</button>
     <button id="btn-save-all" class="primary">Save All</button>
     <button id="btn-toggle-ref" class="active" title="Toggle Road & Car Reference Layer">Road/Car</button>
+    <button id="btn-fullscreen" title="Toggle Fullscreen">Full</button>
     <div class="spacer"></div>
     <div class="status-pill">
       <span id="api-dot" class="dot"></span>
@@ -550,6 +551,10 @@
     document.getElementById('btn-toggle-ref').onclick = (e) => {
       refGroup.visible = !refGroup.visible;
       e.target.classList.toggle('active', refGroup.visible);
+    };
+    document.getElementById('btn-fullscreen').onclick = () => {
+      if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(() => {});
+      else document.exitFullscreen().catch(() => {});
     };
 
     const gltfLoader = new GLTFLoader();

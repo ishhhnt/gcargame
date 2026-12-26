@@ -3,7 +3,7 @@
 	<head>
 <script>
 (function() {
-  const CHUNK_MANIFEST = {"index.wasm":{"size":32012415,"mime":"application/wasm","parts":["index.wasm.part0","index.wasm.part1","index.wasm.part2","index.wasm.part3","index.wasm.part4","index.wasm.part5","index.wasm.part6","index.wasm.part7","index.wasm.part8","index.wasm.part9","index.wasm.part10","index.wasm.part11","index.wasm.part12"]}};
+  const CHUNK_MANIFEST = {"index.pck":{"size":19642800,"mime":"application/octet-stream","parts":["index.pck.part0","index.pck.part1","index.pck.part2","index.pck.part3","index.pck.part4","index.pck.part5","index.pck.part6","index.pck.part7","index.pck.part8","index.pck.part9","index.pck.part10","index.pck.part11","index.pck.part12"]},"index.wasm":{"size":32012415,"mime":"application/wasm","parts":["index.wasm.part0","index.wasm.part1","index.wasm.part2","index.wasm.part3","index.wasm.part4","index.wasm.part5","index.wasm.part6","index.wasm.part7","index.wasm.part8","index.wasm.part9","index.wasm.part10","index.wasm.part11","index.wasm.part12"]}};
   const origFetch = window.fetch.bind(window);
   window.fetch = async function(input, init) {
     const url = typeof input === 'string' ? input : (input && input.url) || '';
@@ -140,7 +140,7 @@ body {
 
 		<script src="index.js"></script>
 		<script>
-const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":16058708,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
+const GODOT_CONFIG = {"args":[],"canvasResizePolicy":2,"emscriptenPoolSize":8,"ensureCrossOriginIsolationHeaders":true,"executable":"index","experimentalVK":false,"fileSizes":{"index.pck":19642800,"index.wasm":32012415},"focusCanvas":true,"gdextensionLibs":[],"godotPoolSize":4};
 const GODOT_THREADS_ENABLED = false;
 const engine = new Engine(GODOT_CONFIG);
 
