@@ -253,9 +253,7 @@
       bottom: max(12px, env(safe-area-inset-bottom));
       left: 50%;
       transform: translateX(-50%);
-      background: var(--panel-glass);
-      backdrop-filter: blur(12px);
-      -webkit-backdrop-filter: blur(12px);
+      background: rgba(15, 19, 26, 0.95);
       border: 1px solid var(--border-strong);
       border-radius: 14px;
       padding: 6px;
@@ -316,6 +314,38 @@
       background: #3ecf8e;
       transition: width 0.2s ease;
     }
+    .url-progress-wrap {
+      display: none;
+      flex-direction: column;
+      gap: 6px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+    }
+    .url-progress-wrap.active { display: flex; }
+    .url-progress-track {
+      width: 100%;
+      height: 6px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.08);
+      overflow: hidden;
+    }
+    .url-progress-fill {
+      height: 100%;
+      width: 12%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, #3ecf8e, #6ee7b7);
+      transition: width 0.15s ease;
+    }
+    .url-progress-fill.indeterminate {
+      width: 40% !important;
+      animation: urlIndet 1.1s ease-in-out infinite;
+    }
+    @keyframes urlIndet {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
+    }
 
     @media (max-width: 960px), (max-height: 540px) {
       header { height: 44px; padding: 0 8px; gap: 5px; }
@@ -332,9 +362,7 @@
         position: absolute;
         z-index: 35;
         display: none;
-        background: var(--panel-glass);
-        backdrop-filter: blur(14px);
-        -webkit-backdrop-filter: blur(14px);
+        background: rgba(16, 20, 28, 0.97);
         box-shadow: 0 12px 36px rgba(0,0,0,0.7);
       }
       .sidebar.open, .inspector.open { display: flex; }
@@ -525,6 +553,10 @@
       </div>
       <input id="inp-remote-name" type="text" placeholder="Object Name (optional)" />
       <input id="inp-remote-url" type="text" placeholder="https://github.com/user/repo/blob/main/car.glb" />
+      <div id="url-progress-wrap" class="url-progress-wrap">
+        <div id="url-progress-text" style="font-size:11.5px; color:var(--text);">Connecting...</div>
+        <div class="url-progress-track"><div id="url-progress-fill" class="url-progress-fill indeterminate"></div></div>
+      </div>
       <div class="row" style="justify-content:flex-end;">
         <button id="btn-url-cancel">Cancel</button>
         <button id="btn-url-load" class="primary">Load Model</button>
@@ -542,12 +574,17 @@
     const API_BASE = 'https://game-api.ishantgiri2004g.workers.dev';
     const MAX_RAW_BYTES = 1.4 * 1024 * 1024;
 
+    const isMobile = window.matchMedia('(pointer: coarse)').matches || /Mobi|Android|iPhone|iPad/i.test(navigator.userAgent);
     const canvas = document.getElementById('viewport');
     const wrap = document.getElementById('viewport-wrap');
-    const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    const renderer = new THREE.WebGLRenderer({
+      canvas,
+      antialias: !isMobile,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, isMobile ? 1.25 : 1.75));
     renderer.outputColorSpace = THREE.SRGBColorSpace;
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !isMobile;
 
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x0d1118);
@@ -569,7 +606,7 @@
     scene.add(new THREE.AmbientLight(0xffffff, 0.75));
     const sun = new THREE.DirectionalLight(0xfff4dc, 1.4);
     sun.position.set(40, 70, 30);
-    sun.castShadow = true;
+    sun.castShadow = !isMobile;
     scene.add(sun);
 
     const grid = new THREE.GridHelper(500, 100, 0x334155, 0x1e293b);
@@ -600,7 +637,7 @@
       new THREE.Vector3(-66.43, -0.80, 110.73),
     ];
     const roadCurve = new THREE.CatmullRomCurve3(roadPts, true, 'catmullrom', 0.5);
-    const roadSamples = roadCurve.getSpacedPoints(240);
+    const roadSamples = roadCurve.getSpacedPoints(isMobile ? 100 : 240);
     const roadHalfW = 14.0;
     const roadVerts = [], roadIdx = [];
     for (let i = 0; i < roadSamples.length; i++) {
@@ -797,13 +834,13 @@
       });
     }
 
-    function loadGlbFromUrl(url) {
+    function loadGlbFromUrl(url, onProgress) {
       return new Promise((resolve, reject) => {
-        gltfLoader.load(url, (gltf) => resolve(gltf.scene), undefined, reject);
+        gltfLoader.load(url, (gltf) => resolve(gltf.scene), onProgress, reject);
       });
     }
 
-    async function upsertSceneObject(rec, savedInDb = false) {
+    async function upsertSceneObject(rec, savedInDb = false, onProgress = undefined) {
       const id = String(rec.id || ('obj_' + Date.now()));
       const isSystem = (id === 'system_road' || id === 'system_car');
       const rawKind = String(rec.kind || 'cube').toLowerCase();
@@ -841,7 +878,7 @@
       } else if (kind === 'image' && glbUrl) {
         meshRoot = await createImagePlaneFromUrl(glbUrl, color);
       } else if (glbUrl) {
-        meshRoot = await loadGlbFromUrl(glbUrl);
+        meshRoot = await loadGlbFromUrl(glbUrl, onProgress);
         if (color) applyColorToRoot(meshRoot, color);
       } else {
         meshRoot = createPrimitiveMesh(kind, color);
@@ -1074,9 +1111,24 @@
 
     // GitHub / URL Modal
     const urlModal = document.getElementById('url-modal');
-    document.getElementById('btn-open-url').onclick = () => { urlModal.classList.add('open'); };
-    document.getElementById('btn-url-cancel').onclick = () => { urlModal.classList.remove('open'); };
-    document.getElementById('btn-url-load').onclick = async () => {
+    const urlProgWrap = document.getElementById('url-progress-wrap');
+    const urlProgFill = document.getElementById('url-progress-fill');
+    const urlProgText = document.getElementById('url-progress-text');
+    const btnUrlLoad = document.getElementById('btn-url-load');
+
+    function resetUrlProgress() {
+      urlProgWrap.classList.remove('active');
+      urlProgFill.classList.add('indeterminate');
+      urlProgFill.style.width = '12%';
+      urlProgText.textContent = 'Connecting...';
+      btnUrlLoad.disabled = false;
+      btnUrlLoad.textContent = 'Load Model';
+      setProgress(0, false);
+    }
+
+    document.getElementById('btn-open-url').onclick = () => { resetUrlProgress(); urlModal.classList.add('open'); };
+    document.getElementById('btn-url-cancel').onclick = () => { resetUrlProgress(); urlModal.classList.remove('open'); };
+    btnUrlLoad.onclick = async () => {
       const rawUrl = document.getElementById('inp-remote-url').value.trim();
       const customName = document.getElementById('inp-remote-name').value.trim();
       if (!rawUrl) { showToast('Paste a GLB/GLTF URL first.', 'err'); return; }
@@ -1085,7 +1137,29 @@
       const kind = isImg ? 'image' : 'glb';
       const fallbackName = finalUrl.split('/').pop().split('?')[0].replace(/\.(glb|gltf|png|jpe?g|webp)$/i, '') || 'RemoteModel';
 
+      btnUrlLoad.disabled = true;
+      btnUrlLoad.textContent = 'Loading...';
+      urlProgWrap.classList.add('active');
+      urlProgFill.classList.add('indeterminate');
+      urlProgText.textContent = 'Downloading model...';
+      setProgress(15, true);
       setApiStatus('busy', 'Loading URL...');
+
+      const onProgress = (xhr) => {
+        if (xhr && xhr.lengthComputable && xhr.total > 0) {
+          const pct = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100));
+          const mbDone = (xhr.loaded / 1048576).toFixed(2);
+          const mbTot = (xhr.total / 1048576).toFixed(2);
+          urlProgFill.classList.remove('indeterminate');
+          urlProgFill.style.width = `${pct}%`;
+          urlProgText.textContent = `Downloading... ${pct}% (${mbDone} / ${mbTot} MB)`;
+          setProgress(pct, true);
+        } else if (xhr && xhr.loaded > 0) {
+          const mbDone = (xhr.loaded / 1048576).toFixed(2);
+          urlProgText.textContent = `Downloading... ${mbDone} MB`;
+        }
+      };
+
       try {
         const entry = await upsertSceneObject({
           id: `${kind}_${Date.now()}`,
@@ -1096,7 +1170,13 @@
           scale: isImg ? [4, 4, 4] : [1, 1, 1],
           glb_url: finalUrl,
           color: null,
-        }, false);
+        }, false, onProgress);
+        urlProgFill.classList.remove('indeterminate');
+        urlProgFill.style.width = '100%';
+        urlProgText.textContent = 'Loaded!';
+        setProgress(100, true);
+        setTimeout(() => setProgress(0, false), 300);
+        resetUrlProgress();
         urlModal.classList.remove('open');
         document.getElementById('inp-remote-url').value = '';
         document.getElementById('inp-remote-name').value = '';
@@ -1104,6 +1184,7 @@
         setApiStatus('ok', `Connected (${objectsMap.size})`);
         showToast(`Loaded "${entry.name}" from URL! Click Save to store in Cloudflare.`, 'ok');
       } catch (err) {
+        resetUrlProgress();
         setApiStatus('err', 'URL Load Error');
         showToast('Failed to load URL (check CORS / Raw URL): ' + err.message, 'err');
       }
